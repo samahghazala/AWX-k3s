@@ -1,0 +1,96 @@
+Before you can install the AWX Operator on a brand-new Virtual Machine (VM), you need to transform that blank-slate OS into a single-node Kubernetes cluster.
+
+The quickest, most lightweight, and enterprise-ready way to do this on a single VM is using K3s (a lightweight Kubernetes distribution by Rancher) along with Helm.
+
+Here is the step-by-step preparation guide for Ubuntu/Debian or RHEL/Rocky Linux VMs.
+
+Step 1: System Update & Essential Tools
+First, log into your new VM and ensure the system packages are entirely up to date, and install basic networking/utility tools.
+
+For Ubuntu / Debian:
+Bash
+sudo apt update && sudo apt upgrade -y
+sudo apt install -y curl git software-properties-common apt-transport-https ca-certificates curl
+
+For RHEL / Rocky Linux:
+Bash
+sudo dnf update -y
+sudo dnf install -y curl git epel-release
+
+
+Step 2: Install Kubernetes (via K3s)
+AWX requires a Kubernetes cluster.
+ K3s is perfect for a VM because it bundles everything (including a local storage provisioner, which AWX needs for its database) into a single tiny binary.
+
+Run the official K3s installation script:
+
+Bash
+curl -sfL https://get.k3s.io | sh -
+Give your user account permission to access the cluster without needing sudo every time:
+
+Bash
+mkdir -p $HOME/.kube
+sudo cp /etc/rancher/k3s/k3s.yaml $HOME/.kube/config
+sudo chown $(id -u):$(id -g) $HOME/.kube/config
+chmod 600 $HOME/.kube/config
+Verify that your single-node cluster is online and healthy:
+
+Bash
+kubectl get nodes
+
+# 1. Force the KUBECONFIG environment variable to your local home directory copy
+export KUBECONFIG=$HOME/.kube/config
+# 2. Make this change permanent so it works every time you log into the VM
+echo "export KUBECONFIG=\$HOME/.kube/config" >> ~/.bashrc
+
+You should see your VM's hostname listed with a status of Ready.
+
+Step 3: Install Helm (Kubernetes Package Manager)
+The AWX Operator is packaged as a Helm chart, making installation and future upgrades significantly cleaner.
+Download and execute the Helm installation script:
+
+Bash
+kubectl create ns awx
+helm repo add awx-operator https://ansible-community.github.io/awx-operator-helm/
+helm repo update
+curl -fsSL -o get_helm.sh https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3
+chmod 700 get_helm.sh
+./get_helm.sh
+kubectl create secret generic awx-admin-password --from-literal=password='awx123' -n awx
+
+Verify that Helm is installed properly:
+Bash
+helm version
+Deploy the AWX Instance
+Create the configuration file that tells the operator to build AWX
+Connect it to your default local-path storage, and hook it up to your admin password.
+
+Create a file named awx-deploy.yaml:
+
+Bash
+nano awx-deploy.yamla
+kubectl apply -f awx-deploy.yaml
+
+
+
+Step 4: Validate the Default Storage Class
+AWX spins up a PostgreSQL database that requires dynamic persistent volume allocation.
+K3s comes with a built-in local-path storage provisioner out of the box.
+
+Verify that your cluster has a default storage class available:
+
+Bash
+kubectl get storageclass
+You should see an output similar to this:
+
+NAME                   PROVISIONER             RECLAIMPOLICY   VOLUMEBINDINGMODE      ALLOWVOLUMEEXPANSION   AGE
+local-path (default)   rancher.io/local-path   Delete          WaitForFirstConsumer   false                  5m
+
+⚠️ Important Note: Look for the (default) tag next to the storage class name.
+ If your storage class doesn't say (default):
+ you will need to specify its exact name (e.g., local-path) in your deployment YAML file later under postgres_storage_class.
+
+
+*creating your awx namespace.
+*installing the AWX Helm repo. 
+*deploying the operator.

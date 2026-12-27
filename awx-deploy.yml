@@ -1,0 +1,36 @@
+apiVersion: awx.ansible.com/v1beta1
+kind: AWX
+metadata:
+  name: awx-instance
+  namespace: awx
+spec:
+  admin_user: admin
+  admin_password_secret: awx123
+
+  # Set the network exposure type inside the VM
+  service_type: ClusterIP
+
+  # Point directly to the K3s local-path storage class we verified
+  postgres_storage_class: "local-path"
+  postgres_storage_requirements:
+    requests:
+      storage: 20Gi
+
+  projects_persistence: true
+  projects_storage_class: "local-path"
+  projects_storage_size: 10Gi
+  projects_storage_access_mode: ReadWriteOnce
+
+  # Strip CPU/Memory constraints to allow scaling within a 4GB VM
+  web_resource_requirements:
+    requests:
+      cpu: "0"
+      memory: "0"
+  task_resource_requirements:
+    requests:
+      cpu: "0"
+      memory: "0"
+  ee_resource_requirements:
+    requests:
+      cpu: "0"
+      memory: "0"
